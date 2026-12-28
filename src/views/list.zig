@@ -58,6 +58,7 @@ pub fn Row(Element: type, comptime make: anytype) type {
     return struct {
         values: struct {} = .{},
         children: blueprint.None = .{},
+        item: *const Element,
 
         pub const kind: blueprint.Kind = .dynamic;
         pub const call = make;

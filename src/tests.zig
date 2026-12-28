@@ -1475,3 +1475,33 @@ test "an overlay inside a fixed size follows the size of the window" {
     });
     try std.testing.expectEqual(@as(f32, 200), ui.layout.boxOf(shape).size.width);
 }
+
+const Names = struct {
+    names: []const []const u8,
+
+    pub const view = ui.list(namesOf, rowOf);
+
+    fn namesOf(self: *const Names) []const []const u8 {
+        return self.names;
+    }
+
+    fn rowOf(name: []const u8) @TypeOf(ui.text(@as([]const u8, ""))) {
+        return ui.text(name);
+    }
+};
+
+test "a list takes strings as its elements" {
+    const mounted: Mounted(Names) = try .init(.{ .names = &.{"a"} });
+    defer mounted.deinit();
+
+    const list = &mounted.site.region.node.children[0];
+    mounted.frame(100, 100);
+    const text = &list.rows.items[0].region.node.children[0];
+    try std.testing.expectEqualStrings("a", text.values.content);
+
+    mounted.site.region.node.state.names = &.{ "b", "c" };
+    mounted.changed();
+    mounted.frame(100, 100);
+    try std.testing.expectEqual(2, list.rows.items.len);
+    try std.testing.expectEqualStrings("b", text.values.content);
+}

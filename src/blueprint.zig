@@ -287,7 +287,7 @@ pub fn ViewAt(View: type, comptime path: []const usize) type {
 pub fn NodeOf(View: type) type {
     return switch (comptime kindOf(View)) {
         .component => ComponentNode(View),
-        .dynamic => DynamicNode(NodeOf(View.Content)),
+        .dynamic => DynamicNode(View),
         .list, .select, .view, .when => View.Node,
     };
 }
@@ -310,11 +310,12 @@ pub fn Through(Inner: type) type {
     };
 }
 
-pub fn DynamicNode(Inner: type) type {
+pub fn DynamicNode(View: type) type {
     return struct {
+        seed: View,
         started: bool = false,
         parent: ?*Box = null,
-        children: struct { Inner },
+        children: struct { NodeOf(View.Content) },
 
         pub const transparent = true;
     };

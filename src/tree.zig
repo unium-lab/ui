@@ -54,7 +54,6 @@ pub const Header = struct {
     bit: usize = 0,
     redo: []usize,
     active: []usize,
-    extra: ?*const anyopaque = null,
     ticket: ?*task.Ticket = null,
 
     pub fn ticketFor(self: *Header, allocator: std.mem.Allocator) ?*task.Ticket {
@@ -91,7 +90,6 @@ pub const Header = struct {
 pub const Around = struct {
     header: ?*Header = null,
     box: ?*Box = null,
-    extra: ?*const anyopaque = null,
 };
 
 const Ref = struct {
@@ -547,7 +545,6 @@ pub fn Site(View: type, Parent: type, comptime host: usize) type {
                 .bit = host,
                 .redo = &region.redo,
                 .active = &region.active,
-                .extra = around.extra,
             };
             region.redo = masks.all;
             region.active = @splat(0);
@@ -606,6 +603,7 @@ pub fn Site(View: type, Parent: type, comptime host: usize) type {
                     self.start(path ++ [_]usize{0}, Target.view, parent);
                 },
                 .dynamic => {
+                    node.seed = seed;
                     node.started = false;
                     node.parent = parent;
                 },
@@ -907,7 +905,7 @@ pub fn Site(View: type, Parent: type, comptime host: usize) type {
                     const Target = ViewAt(View, path);
                     const node = nodeAt(View, &self.region.node, path);
                     const cx = self.contextFor(binding);
-                    const extra = self.extraFor(Target);
+                    const extra = extraFor(Target, node.seed);
                     const seed = self.invoke(Target.call, path, cx, extra);
                     const inner = path ++ [_]usize{0};
 
@@ -924,14 +922,10 @@ pub fn Site(View: type, Parent: type, comptime host: usize) type {
             }
         }
 
-        fn extraFor(self: Self, Target: type) Target.Extra {
+        fn extraFor(Target: type, seed: Target) Target.Extra {
             if (Target.Extra == void) return {};
 
-            const element: *const Target.Item = @ptrCast(
-                @alignCast(self.region.header.extra.?),
-            );
-
-            return if (Target.Extra == Target.Item) element.* else element;
+            return if (Target.Extra == Target.Item) seed.item.* else seed.item;
         }
 
         fn runValue(self: Self, comptime index: usize) void {
@@ -1137,7 +1131,7 @@ pub fn Site(View: type, Parent: type, comptime host: usize) type {
                 if (findRow(node.rows.items, Target.Key, key, at)) |was| {
                     const held = &node.rows.items[was];
                     held.kept = true;
-                    held.region.header.extra = item;
+                    held.region.node.seed = .{ .item = item };
                     held.region.header.mark(&Rows(path).masks.all);
                     next.appendAssumeCapacity(held.*);
                     changed = changed or was != at;
@@ -1147,8 +1141,7 @@ pub fn Site(View: type, Parent: type, comptime host: usize) type {
                 const region = Rows(path).create(self.rt, .{
                     .header = &self.region.header,
                     .box = &node.box,
-                    .extra = item,
-                }, .{}) catch continue;
+                }, .{ .item = item }) catch continue;
                 next.appendAssumeCapacity(.{
                     .region = region,
                     .key = self.ownedKey(Target.Key, key),
