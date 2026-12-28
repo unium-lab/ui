@@ -4,10 +4,21 @@ pub fn build(builder: *std.Build) void {
     const target = builder.standardTargetOptions(.{});
     const optimize = builder.standardOptimizeOption(.{});
 
+    const gfx_dependency = builder.dependency("gfx", .{
+        .target = target,
+        .optimize = optimize,
+    });
+
     const module = builder.addModule("ui", .{
         .root_source_file = builder.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
+        .imports = &.{
+            .{
+                .name = "gfx",
+                .module = gfx_dependency.module("gfx"),
+            },
+        },
     });
 
     const unit_tests = builder.addTest(.{

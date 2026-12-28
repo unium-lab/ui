@@ -1,3 +1,4 @@
+pub const gfx = @import("gfx");
 const std = @import("std");
 
 pub const geometry = @import("geometry.zig");

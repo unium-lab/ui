@@ -4,6 +4,10 @@
     .fingerprint = 0x27ff46b0d9789a84,
     .minimum_zig_version = "0.17.1",
     .dependencies = .{
+        .gfx = .{
+            .url = "git+https://github.com/unium-lab/gfx.git#5f6d8c1359c6abab0878c0de72df4702ee68316f",
+            .hash = "gfx-0.0.0-3WkpZ2dbAwCuZCFnIIySeO5YyNLHYld84dkf2naHjYjH",
+        },
         .zlinter = .{
             .url = "git+https://github.com/KurtWagner/zlinter?ref=0.17.x#e1f92a1159a36fa301730596f742d0f66e60908d",
             .hash = "zlinter-0.0.1-OjQ08aZsFgB3c_awcIosz3PylM-2Xui24XuPsEONY3n1",
