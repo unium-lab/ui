@@ -3,6 +3,9 @@ const std = @import("std");
 pub const window = @import("window");
 pub const DragData = window.DragData;
 
+pub const blueprint = @import("blueprint.zig");
+pub const Interaction = blueprint.Interaction;
+pub const animate = blueprint.animate;
 pub const geometry = @import("geometry.zig");
 pub const Alignment = geometry.Alignment;
 pub const Bounds = geometry.Bounds;
@@ -11,9 +14,16 @@ pub const Extent = geometry.Extent;
 pub const Insets = geometry.Insets;
 pub const Point = geometry.Point;
 pub const input = @import("input.zig");
+pub const layout = @import("layout.zig");
 pub const motion = @import("motion.zig");
 pub const spring = motion.spring;
 pub const tween = motion.tween;
+pub const runtime = @import("runtime.zig");
+pub const state = @import("state.zig");
+pub const Context = state.Context;
+pub const task = @import("task.zig");
+pub const Handle = task.Handle;
+pub const tree = @import("tree.zig");
 
 test {
     std.testing.refAllDecls(@This());
