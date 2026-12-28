@@ -3,6 +3,9 @@ const std = @import("std");
 pub const window = @import("window");
 pub const DragData = window.DragData;
 
+pub const app = @import("app.zig");
+pub const run = app.run;
+pub const Host = app.Host;
 pub const blueprint = @import("blueprint.zig");
 pub const Interaction = blueprint.Interaction;
 pub const animate = blueprint.animate;
@@ -34,6 +37,8 @@ pub const overlay = overlay_zig.overlay;
 pub const provide_zig = @import("views/provide.zig");
 pub const provide = provide_zig.provide;
 pub const runtime = @import("runtime.zig");
+pub const scene = @import("scene.zig");
+pub const Window = scene.Window;
 pub const shape_zig = @import("views/shape.zig");
 pub const shape = shape_zig.shape;
 pub const stack_zig = @import("views/stack.zig");
@@ -50,4 +55,5 @@ pub const tree = @import("tree.zig");
 
 test {
     std.testing.refAllDecls(@This());
+    _ = @import("tests.zig");
 }
