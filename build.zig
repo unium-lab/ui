@@ -4,6 +4,10 @@ pub fn build(builder: *std.Build) void {
     const target = builder.standardTargetOptions(.{});
     const optimize = builder.standardOptimizeOption(.{});
 
+    const window_dependency = builder.dependency("window", .{
+        .target = target,
+        .optimize = optimize,
+    });
     const gfx_dependency = builder.dependency("gfx", .{
         .target = target,
         .optimize = optimize,
@@ -14,6 +18,10 @@ pub fn build(builder: *std.Build) void {
         .target = target,
         .optimize = optimize,
         .imports = &.{
+            .{
+                .name = "window",
+                .module = window_dependency.module("window"),
+            },
             .{
                 .name = "gfx",
                 .module = gfx_dependency.module("gfx"),
