@@ -38,156 +38,6 @@ pub const Values = struct {
     cross: CrossAlign = .start,
 };
 
-const Line = struct {
-    base: [*]u8,
-    slots: []const pass.Slot,
-    axis: Axis,
-    values: Values,
-
-    fn mainOf(self: Line, size: Extent) f32 {
-        return if (self.axis == .horizontal) size.width else size.height;
-    }
-
-    fn crossOf(self: Line, size: Extent) f32 {
-        return if (self.axis == .horizontal) size.height else size.width;
-    }
-
-    fn extent(self: Line, along: f32, across: f32) Extent {
-        if (self.axis == .horizontal) {
-            return .{
-                .width = along,
-                .height = across,
-            };
-        }
-
-        return .{
-            .width = across,
-            .height = along,
-        };
-    }
-
-    fn node(self: Line, slot: pass.Slot) *anyopaque {
-        return @ptrCast(self.base + slot.node_offset);
-    }
-
-    fn box(self: Line, slot: pass.Slot) *Box {
-        return @ptrCast(@alignCast(self.base + slot.box_offset));
-    }
-
-    fn flexOf(self: Line, slot: pass.Slot) f32 {
-        const ask = slot.flex orelse return 0;
-
-        return ask(self.node(slot));
-    }
-
-    fn isAbsent(self: Line, slot: pass.Slot) bool {
-        const ask = slot.absent orelse return false;
-
-        return ask(self.node(slot));
-    }
-
-    fn gaps(self: Line) f32 {
-        var shown: usize = 0;
-        for (self.slots) |slot| {
-            if (!self.isAbsent(slot)) shown += 1;
-        }
-
-        return self.values.gap * @as(f32, @floatFromInt(@max(shown, 1) - 1));
-    }
-
-    fn limits(self: Line, constraint: Constraint, min: f32, max: f32) Constraint {
-        const across = self.crossOf(constraint.max);
-        const stretched = self.values.cross == .stretch and !std.math.isInf(across);
-
-        return .{
-            .min = self.extent(min, if (stretched) across else 0),
-            .max = self.extent(max, across),
-        };
-    }
-
-    fn measure(self: Line, rt: *Runtime, constraint: Constraint) Extent {
-        const space = self.mainOf(constraint.max);
-        const bounded = !std.math.isInf(space);
-        var used = self.gaps();
-        var across: f32 = 0;
-        var factors: f32 = 0;
-
-        for (self.slots) |slot| {
-            const factor = self.flexOf(slot);
-
-            if (factor > 0) {
-                factors += factor;
-            } else {
-                const within = self.limits(constraint, 0, geometry.inf);
-                const size = slot.measure(self.node(slot), rt, within);
-                used += self.mainOf(size);
-                across = @max(across, self.crossOf(size));
-            }
-        }
-
-        const free = if (bounded) @max(0, space - used) else 0;
-
-        for (self.slots) |slot| {
-            const factor = self.flexOf(slot);
-            if (factor <= 0) continue;
-
-            const share = free * factor / factors;
-            const within = self.limits(constraint, share, share);
-            const size = slot.measure(self.node(slot), rt, within);
-            used += self.mainOf(size);
-            across = @max(across, self.crossOf(size));
-        }
-
-        const limit = self.crossOf(constraint.max);
-        if (self.values.cross == .stretch and !std.math.isInf(limit))
-            across = limit;
-
-        const along = if (bounded and (factors > 0 or self.values.main != .start)) space else used;
-
-        return constraint.constrain(self.extent(along, across));
-    }
-
-    fn layout(self: Line, size: Extent) void {
-        var used = self.gaps();
-        var shown: usize = 0;
-
-        for (self.slots) |slot| {
-            if (self.isAbsent(slot)) continue;
-
-            used += self.mainOf(self.box(slot).size);
-            shown += 1;
-        }
-
-        const extra = @max(0, self.mainOf(size) - used);
-        var along: f32 = switch (self.values.main) {
-            .between, .start => 0,
-            .center => extra / 2,
-            .end => extra,
-        };
-        const step = if (self.values.main == .between and shown > 1)
-            self.values.gap + extra / @as(f32, @floatFromInt(shown - 1))
-        else
-            self.values.gap;
-
-        for (self.slots) |slot| {
-            const child = self.box(slot);
-            const free = self.crossOf(size) - self.crossOf(child.size);
-            const across: f32 = switch (self.values.cross) {
-                .start, .stretch => 0,
-                .center => free / 2,
-                .end => free,
-            };
-            const offset = self.extent(along, across);
-
-            child.at = .{
-                .x = offset.width,
-                .y = offset.height,
-            };
-            if (!self.isAbsent(slot)) along += self.mainOf(child.size) + step;
-        }
-    }
-};
-
 pub fn Node(Inner: type, comptime axis: Axis) type {
     return struct {
         box: Box = .{},
@@ -196,23 +46,127 @@ pub fn Node(Inner: type, comptime axis: Axis) type {
 
         const Self = @This();
 
-        const slots = pass.slotsOf(Self);
+        fn mainOf(size: Extent) f32 {
+            return if (axis == .horizontal) size.width else size.height;
+        }
 
-        fn line(self: *Self) Line {
+        fn crossOf(size: Extent) f32 {
+            return if (axis == .horizontal) size.height else size.width;
+        }
+
+        fn extent(along: f32, across: f32) Extent {
+            return switch (axis) {
+                .horizontal => .{
+                    .width = along,
+                    .height = across,
+                },
+                .vertical => .{
+                    .width = across,
+                    .height = along,
+                },
+            };
+        }
+
+        fn shown(self: *Self) usize {
+            var count: usize = 0;
+            inline for (&self.children) |*child| {
+                if (!pass.isAbsent(child)) count += 1;
+            }
+
+            return count;
+        }
+
+        fn gaps(self: *Self) f32 {
+            return self.values.gap * @as(f32, @floatFromInt(self.shown() -| 1));
+        }
+
+        fn limits(self: *Self, constraint: Constraint, min: f32, max: f32) Constraint {
+            const across = crossOf(constraint.max);
+            const stretched = self.values.cross == .stretch and !std.math.isInf(across);
+
             return .{
-                .base = @ptrCast(self),
-                .slots = &slots,
-                .axis = axis,
-                .values = self.values,
+                .min = extent(min, if (stretched) across else 0),
+                .max = extent(max, across),
             };
         }
 
         pub fn measure(self: *Self, rt: *Runtime, constraint: Constraint) Extent {
-            return self.line().measure(rt, constraint);
+            const space = mainOf(constraint.max);
+            const bounded = !std.math.isInf(space);
+            var used = self.gaps();
+            var across: f32 = 0;
+            var factors: f32 = 0;
+
+            inline for (&self.children) |*child| {
+                const factor = pass.flexOf(child);
+
+                if (factor > 0) {
+                    factors += factor;
+                } else {
+                    const size = pass.measure(child, rt, self.limits(constraint, 0, geometry.inf));
+                    used += mainOf(size);
+                    across = @max(across, crossOf(size));
+                }
+            }
+
+            const free = if (bounded) @max(0, space - used) else 0;
+
+            inline for (&self.children) |*child| {
+                const factor = pass.flexOf(child);
+
+                if (factor > 0) {
+                    const share = free * factor / factors;
+                    const size = pass.measure(child, rt, self.limits(constraint, share, share));
+                    used += mainOf(size);
+                    across = @max(across, crossOf(size));
+                }
+            }
+
+            const limit = crossOf(constraint.max);
+            if (self.values.cross == .stretch and !std.math.isInf(limit))
+                across = limit;
+
+            const along = if (bounded and (factors > 0 or self.values.main != .start)) space else used;
+
+            return constraint.constrain(extent(along, across));
         }
 
         pub fn layout(self: *Self) void {
-            self.line().layout(self.box.size);
+            const size = self.box.size;
+            const count = self.shown();
+            var used = self.gaps();
+
+            inline for (&self.children) |*child| {
+                if (!pass.isAbsent(child)) used += mainOf(pass.boxOf(child).size);
+            }
+
+            const extra = @max(0, mainOf(size) - used);
+            var along: f32 = switch (self.values.main) {
+                .between, .start => 0,
+                .center => extra / 2,
+                .end => extra,
+            };
+            const step = if (self.values.main == .between and count > 1)
+                self.values.gap + extra / @as(f32, @floatFromInt(count - 1))
+            else
+                self.values.gap;
+
+            inline for (&self.children) |*child| {
+                const box = pass.boxOf(child);
+                const free = crossOf(size) - crossOf(box.size);
+                const across: f32 = switch (self.values.cross) {
+                    .start, .stretch => 0,
+                    .center => free / 2,
+                    .end => free,
+                };
+                const offset = extent(along, across);
+
+                box.at = .{
+                    .x = offset.width,
+                    .y = offset.height,
+                };
+                if (!pass.isAbsent(child)) along += mainOf(box.size) + step;
+            }
         }
     };
 }

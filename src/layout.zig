@@ -5,7 +5,6 @@ const Bounds = geometry.Bounds;
 const Constraint = geometry.Constraint;
 const Extent = geometry.Extent;
 const Point = geometry.Point;
-const pass = @import("layout.zig");
 const Runtime = @import("runtime.zig").Runtime;
 
 pub const Box = struct {
@@ -56,78 +55,6 @@ pub fn isAbsent(node: anytype) bool {
     if (comptime isTransparent(Node)) return isAbsent(&node.children[0]);
 
     return false;
-}
-
-pub const Slot = struct {
-    node_offset: usize,
-    box_offset: usize,
-    measure: *const fn (*anyopaque, *Runtime, Constraint) Extent,
-    flex: ?*const fn (*anyopaque) f32,
-    absent: ?*const fn (*anyopaque) bool,
-};
-
-fn Erased(Node: type) type {
-    return struct {
-        fn cast(raw: *anyopaque) *Node {
-            return @ptrCast(@alignCast(raw));
-        }
-
-        fn measure(raw: *anyopaque, rt: *Runtime, constraint: Constraint) Extent {
-            return pass.measure(cast(raw), rt, constraint);
-        }
-
-        fn flex(raw: *anyopaque) f32 {
-            return flexOf(cast(raw));
-        }
-
-        fn absent(raw: *anyopaque) bool {
-            return isAbsent(cast(raw));
-        }
-    };
-}
-
-fn First(Node: type) type {
-    return @FieldType(@FieldType(Node, "children"), "0");
-}
-
-fn mayAnswer(Node: type, comptime question: []const u8) bool {
-    if (@hasDecl(Node, question)) return true;
-
-    return isTransparent(Node) and mayAnswer(First(Node), question);
-}
-
-fn boxOffset(Node: type) usize {
-    if (!isTransparent(Node)) return @offsetOf(Node, "box");
-
-    const inside = @offsetOf(Node, "children") + @offsetOf(
-        @FieldType(Node, "children"),
-        "0",
-    );
-
-    return inside + boxOffset(First(Node));
-}
-
-pub fn slotsOf(Node: type) [@typeInfo(@FieldType(Node, "children")).@"struct".field_types.len]Slot {
-    @setEvalBranchQuota(1_000_000);
-
-    const Inner = @FieldType(Node, "children");
-    const info = @typeInfo(Inner).@"struct";
-    var slots: [info.field_types.len]Slot = undefined;
-
-    for (info.field_types, info.field_names, &slots) |Child, name, *slot| {
-        const start = @offsetOf(Node, "children") + @offsetOf(Inner, name);
-        const erased = Erased(Child);
-
-        slot.* = .{
-            .node_offset = start,
-            .box_offset = start + boxOffset(Child),
-            .measure = erased.measure,
-            .flex = if (mayAnswer(Child, "flex")) erased.flex else null,
-            .absent = if (mayAnswer(Child, "absent")) erased.absent else null,
-        };
-    }
-
-    return slots;
 }
 
 pub fn measure(node: anytype, rt: *Runtime, constraint: Constraint) Extent {
