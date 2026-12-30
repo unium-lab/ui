@@ -12,7 +12,8 @@ pub const Box = struct {
     parent: ?*Box = null,
     at: Point = .{},
     size: Extent = .{},
-    constraint: Constraint = .{},
+    // The 16 bytes that a `u128` asks for would pad every node.
+    constraint: Constraint align(8) = .{},
     dirty: bool = true,
     below: bool = false,
     generation: u32 = 0,
@@ -135,7 +136,7 @@ pub fn measure(node: anytype, rt: *Runtime, constraint: Constraint) Extent {
         return measure(&node.children[0], rt, constraint);
 
     const box = &node.box;
-    if (box.generation == rt.generation and !box.dirty and constraint.eql(box.constraint)) {
+    if (box.generation == rt.generation and !box.dirty and constraint == box.constraint) {
         if (!box.below) return box.size;
 
         box.below = false;
@@ -174,9 +175,8 @@ pub fn refresh(node: anytype, rt: *Runtime) bool {
     if (box.generation == rt.generation and !box.dirty and !box.below) return false;
 
     const before = box.size;
-    const after = measure(node, rt, box.constraint);
 
-    return !before.eql(after);
+    return measure(node, rt, box.constraint) != before;
 }
 
 pub const Deferred = struct {

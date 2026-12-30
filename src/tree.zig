@@ -1600,8 +1600,7 @@ pub fn Site(View: type, Parent: type, comptime host: usize) type {
         fn tellSize(self: Self, comptime path: []const usize) bool {
             const node = nodeAt(View, &self.region.node, path);
             const size = layout.boxOf(node).size;
-            if (node.told) |told|
-                if (told.eql(size)) return false;
+            if (node.told == size) return false;
 
             node.told = size;
             self.rt.in_handler = true;
@@ -1752,7 +1751,7 @@ pub fn Tree(Root: type) type {
             const rt = self.rt;
             rt.tasks.drain(rt);
 
-            if (!size.eql(rt.window)) {
+            if (size != rt.window) {
                 rt.window = size;
                 rt.wants_layout = true;
                 rt.wants_frame = true;

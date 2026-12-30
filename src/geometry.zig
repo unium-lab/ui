@@ -21,13 +21,11 @@ pub const Point = struct {
     }
 };
 
-pub const Extent = struct {
+// `packed` lets calls pass this in registers. Written to the stack float by float and read
+// back whole, it would stall the CPU at every node.
+pub const Extent = packed struct(u64) {
     width: f32 = 0,
     height: f32 = 0,
-
-    pub fn eql(self: Extent, other: Extent) bool {
-        return self.width == other.width and self.height == other.height;
-    }
 
     pub fn contains(self: Extent, at: Point) bool {
         return at.x >= 0 and
@@ -113,7 +111,7 @@ pub const Alignment = struct {
     }
 };
 
-pub const Constraint = struct {
+pub const Constraint = packed struct(u128) {
     min: Extent = .{},
     max: Extent = .{
         .width = inf,
@@ -129,10 +127,6 @@ pub const Constraint = struct {
 
     pub fn loosen(self: Constraint) Constraint {
         return .{ .max = self.max };
-    }
-
-    pub fn eql(self: Constraint, other: Constraint) bool {
-        return self.min.eql(other.min) and self.max.eql(other.max);
     }
 
     pub fn constrain(self: Constraint, size: Extent) Extent {
