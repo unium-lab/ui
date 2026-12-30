@@ -144,7 +144,10 @@ pub fn measure(node: anytype, rt: *Runtime, constraint: Constraint) Extent {
 
     box.constraint = constraint;
     box.generation = rt.generation;
-    box.size = node.measure(rt, constraint);
+    box.size = if (comptime @hasDecl(Node, "measure"))
+        node.measure(rt, constraint)
+    else
+        measure(&node.children[0], rt, constraint);
     box.dirty = false;
     box.below = false;
     if (comptime @hasDecl(Node, "layout")) node.layout();

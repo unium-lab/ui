@@ -233,14 +233,6 @@ const offset_spec = struct {
 
             pub const overflows = true;
 
-            pub fn measure(
-                self: *Self,
-                rt: *Runtime,
-                constraint: Constraint,
-            ) Extent {
-                return pass.measure(&self.children[0], rt, constraint);
-            }
-
             pub fn layout(self: *Self) void {
                 pass.boxOf(&self.children[0]).at = self.values.offset;
             }
@@ -294,14 +286,6 @@ const clip_spec = struct {
 
             pub const clips = true;
 
-            pub fn measure(
-                self: *Self,
-                rt: *Runtime,
-                constraint: Constraint,
-            ) Extent {
-                return pass.measure(&self.children[0], rt, constraint);
-            }
-
             pub fn paint(self: *Self, painter: *Painter, at: Point) void {
                 painter.canvas.push(.{
                     .clip = .{
@@ -352,14 +336,6 @@ const opacity_spec = struct {
 
             const Self = @This();
 
-            pub fn measure(
-                self: *Self,
-                rt: *Runtime,
-                constraint: Constraint,
-            ) Extent {
-                return pass.measure(&self.children[0], rt, constraint);
-            }
-
             pub fn paint(self: *Self, painter: *Painter, at: Point) void {
                 const value = std.math.clamp(self.values.opacity, 0, 1);
                 if (value == 0) return;
@@ -404,14 +380,6 @@ const scale_spec = struct {
             pub const hollow = true;
 
             const Self = @This();
-
-            pub fn measure(
-                self: *Self,
-                rt: *Runtime,
-                constraint: Constraint,
-            ) Extent {
-                return pass.measure(&self.children[0], rt, constraint);
-            }
 
             pub fn paint(self: *Self, painter: *Painter, at: Point) void {
                 const size = self.box.size;
