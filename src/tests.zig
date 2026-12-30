@@ -1435,6 +1435,34 @@ test "a row leaves what cannot see its element alone" {
     try std.testing.expectEqualStrings("untouched", text.values.content);
 }
 
+const Sign = struct {
+    weight: u32 = 500,
+
+    pub const view = ui.text(textOf)
+        .font(fontOf);
+
+    fn textOf(self: *const Sign, cx: ui.Context) []const u8 {
+        return cx.print("weight {d}", .{self.weight});
+    }
+
+    fn fontOf(self: *const Sign, cx: ui.Context) []const u8 {
+        return cx.print("Sans-{d}", .{self.weight});
+    }
+};
+
+test "printed text and a printed font name outlive the scratch memory" {
+    const mounted: Mounted(Sign) = try .init(.{});
+    defer mounted.deinit();
+
+    const text = &mounted.site.region.node.children[0];
+    const scratch = &mounted.rt.scratch;
+    _ = scratch.reset(.retain_capacity);
+    @memset(try scratch.allocator().alloc(u8, scratch.queryCapacity()), '?');
+
+    try std.testing.expectEqualStrings("weight 500", text.values.content);
+    try std.testing.expectEqualStrings("Sans-500", text.values.font.?);
+}
+
 const Caption = struct {
     text: []const u8,
 };

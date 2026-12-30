@@ -118,6 +118,7 @@ const Binding = struct {
     kind: BindingKind,
     path: []const usize,
     slot: usize = 0,
+    copied: bool = false,
     reads: []const Ref = &.{},
     arena: ?usize = null,
     motion: ?usize = null,
@@ -274,7 +275,7 @@ fn addBinding(
         context = context or use.context;
     }
 
-    if (context) {
+    if (context and !binding.copied) {
         added.arena = plan.arenas;
         plan.arenas += 1;
     }
@@ -371,6 +372,7 @@ fn scanValues(View: type, comptime path: []const usize, plan: *Plan) void {
             .kind = .value,
             .path = path,
             .slot = slot,
+            .copied = isCopied(View, slot),
         };
 
         if (!blueprint.isMoving(Mark)) {
@@ -389,6 +391,10 @@ fn scanValues(View: type, comptime path: []const usize, plan: *Plan) void {
             addBinding(plan, void, binding, .{Call.call});
         }
     }
+}
+
+fn isCopied(View: type, comptime slot: usize) bool {
+    return @hasDecl(View.Node, "copied") and blueprint.indexOf(View.Values, View.Node.copied) == slot;
 }
 
 fn overflows(View: type) bool {

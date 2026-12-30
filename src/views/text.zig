@@ -61,6 +61,9 @@ pub const Node = struct {
     generation: u32 = 0,
     stale: bool = true,
 
+    /// The value that `assign` copies, so that its function may print it into scratch memory.
+    pub const copied = "content";
+
     pub fn assign(
         self: *Node,
         rt: *Runtime,
