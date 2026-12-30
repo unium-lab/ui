@@ -224,26 +224,22 @@ fn indexOfType(T: type, comptime Types: []const type) ?usize {
     return null;
 }
 
-fn resolve(T: type, comptime path: []const usize, plan: *Plan) Ref {
-    const interaction = T == Interaction;
-    if (nearest(T, plan.owners, path)) |index| {
-        return .{
-            .index = index,
-            .interaction = interaction,
-        };
-    }
-
-    const index = indexOfType(T, plan.Free) orelse added: {
-        plan.Free = plan.Free ++ [_]type{T};
-
-        break :added plan.Free.len - 1;
-    };
+fn findRef(T: type, comptime path: []const usize, comptime plan: Plan) ?Ref {
+    const owner = nearest(T, plan.owners, path);
 
     return .{
-        .free = true,
-        .index = index,
-        .interaction = interaction,
+        .free = owner == null,
+        .index = owner orelse (indexOfType(T, plan.Free) orelse return null),
+        .interaction = T == Interaction,
     };
+}
+
+fn resolve(T: type, comptime path: []const usize, plan: *Plan) Ref {
+    if (findRef(T, path, plan.*)) |ref| return ref;
+
+    plan.Free = plan.Free ++ [_]type{T};
+
+    return findRef(T, path, plan.*).?;
 }
 
 fn resolveAll(
@@ -515,6 +511,15 @@ fn setDefaults(node: anytype) void {
     }
 }
 
+fn visit(site: anytype, comptime method: []const u8, args: anytype) bool {
+    const result = @call(.auto, @field(@TypeOf(site), method), .{
+        site,
+        &.{},
+    } ++ args);
+
+    return @TypeOf(result) == bool and result;
+}
+
 pub fn Site(View: type, Parent: type, comptime host: usize) type {
     return struct {
         region: *Region(View),
@@ -702,6 +707,29 @@ pub fn Site(View: type, Parent: type, comptime host: usize) type {
             };
         }
 
+        fn each(
+            self: Self,
+            comptime path: []const usize,
+            comptime method: []const u8,
+            args: anytype,
+        ) bool {
+            const node = nodeAt(View, &self.region.node, path);
+
+            if (comptime kindOf(ViewAt(View, path)) == .list) {
+                for (node.rows.items) |held|
+                    if (visit(self.row(path, held.region), method, args)) return true;
+
+                return false;
+            }
+
+            inline for (0..node.contents.len) |which| {
+                if (node.contents[which]) |content|
+                    if (visit(self.shownAt(path, which, content), method, args)) return true;
+            }
+
+            return false;
+        }
+
         fn up(self: Self) Parent {
             const outer: *Region(Parent.Shown) = @alignCast(
                 @fieldParentPtr("header", self.region.header.parent.?),
@@ -716,23 +744,9 @@ pub fn Site(View: type, Parent: type, comptime host: usize) type {
         fn refFor(T: type, comptime path: []const usize) Ref {
             @setEvalBranchQuota(1_000_000);
 
-            const interaction = T == Interaction;
-            if (nearest(T, plan.owners, path)) |index| {
-                return .{
-                    .index = index,
-                    .interaction = interaction,
-                };
-            }
-
-            const index = indexOfType(T, plan.Free) orelse @compileError(
+            return findRef(T, path, plan) orelse @compileError(
                 "no component of type " ++ @typeName(T) ++ " is around the view",
             );
-
-            return .{
-                .free = true,
-                .index = index,
-                .interaction = interaction,
-            };
         }
 
         fn above(comptime ref: Ref) Ref {
@@ -1335,18 +1349,11 @@ pub fn Site(View: type, Parent: type, comptime host: usize) type {
                 .select, .when => {
                     if (node.leaving != null) return false;
 
-                    const local = point.minus(node.box.at);
-                    const at = origin.plus(node.box.at);
-                    var inside = false;
-
-                    inline for (0..node.contents.len) |which| {
-                        if (node.contents[which]) |content| {
-                            const shown = self.shownAt(path, which, content);
-                            inside = shown.hit(&.{}, local, at, trail) or inside;
-                        }
-                    }
-
-                    return inside;
+                    return self.each(path, "hit", .{
+                        point.minus(node.box.at),
+                        origin.plus(node.box.at),
+                        trail,
+                    });
                 },
             }
 
@@ -1424,14 +1431,10 @@ pub fn Site(View: type, Parent: type, comptime host: usize) type {
                 .select, .when => {
                     if (node.leaving != null) return false;
 
-                    inline for (0..node.contents.len) |which| {
-                        if (node.contents[which]) |content| {
-                            const shown = self.shownAt(path, which, content);
-                            if (shown.hitFloats(&.{}, point, trail)) return true;
-                        }
-                    }
-
-                    return false;
+                    return self.each(path, "hitFloats", .{
+                        point,
+                        trail,
+                    });
                 },
             }
 
@@ -1477,17 +1480,10 @@ pub fn Site(View: type, Parent: type, comptime host: usize) type {
                 },
                 .dynamic => return self.trace(first, target, trail),
                 .view => {},
-                .list => return self.traceRows(path, target, trail),
-                .select, .when => {
-                    inline for (0..node.contents.len) |which| {
-                        if (node.contents[which]) |content| {
-                            const shown = self.shownAt(path, which, content);
-                            if (shown.trace(&.{}, target, trail)) return true;
-                        }
-                    }
-
-                    return false;
-                },
+                .list, .select, .when => return self.each(path, "trace", .{
+                    target,
+                    trail,
+                }),
             }
 
             const handler = comptime HandlerOf(Target);
@@ -1519,13 +1515,7 @@ pub fn Site(View: type, Parent: type, comptime host: usize) type {
                     inline for (0..comptime ChildViews(Target).len) |index|
                         self.stops(path ++ [_]usize{index}, found);
                 },
-                .list => self.stopsInRows(path, found),
-                .select, .when => {
-                    inline for (0..node.contents.len) |which| {
-                        if (node.contents[which]) |content|
-                            self.shownAt(path, which, content).stops(&.{}, found);
-                    }
-                },
+                .list, .select, .when => _ = self.each(path, "stops", .{found}),
             }
         }
 
@@ -1535,7 +1525,6 @@ pub fn Site(View: type, Parent: type, comptime host: usize) type {
             press: input.KeyPress,
         ) bool {
             const Target = ViewAt(View, path);
-            const node = nodeAt(View, &self.region.node, path);
 
             switch (comptime kindOf(Target)) {
                 .component, .dynamic => {
@@ -1552,17 +1541,7 @@ pub fn Site(View: type, Parent: type, comptime host: usize) type {
 
                     return false;
                 },
-                .list => return self.globalInRows(path, press),
-                .select, .when => {
-                    inline for (0..node.contents.len) |which| {
-                        if (node.contents[which]) |content| {
-                            const shown = self.shownAt(path, which, content);
-                            if (shown.global(&.{}, press)) return true;
-                        }
-                    }
-
-                    return false;
-                },
+                .list, .select, .when => return self.each(path, "global", .{press}),
             }
         }
 
@@ -1631,44 +1610,6 @@ pub fn Site(View: type, Parent: type, comptime host: usize) type {
             }
 
             return inside;
-        }
-
-        fn traceRows(
-            self: Self,
-            comptime path: []const usize,
-            target: usize,
-            trail: *Trail,
-        ) bool {
-            const node = nodeAt(View, &self.region.node, path);
-
-            for (node.rows.items) |held| {
-                const shown = self.row(path, held.region);
-                if (shown.trace(&.{}, target, trail)) return true;
-            }
-
-            return false;
-        }
-
-        fn stopsInRows(self: Self, comptime path: []const usize, found: *Stops) void {
-            const node = nodeAt(View, &self.region.node, path);
-
-            for (node.rows.items) |held|
-                self.row(path, held.region).stops(&.{}, found);
-        }
-
-        fn globalInRows(
-            self: Self,
-            comptime path: []const usize,
-            press: input.KeyPress,
-        ) bool {
-            const node = nodeAt(View, &self.region.node, path);
-
-            for (node.rows.items) |held| {
-                const shown = self.row(path, held.region);
-                if (shown.global(&.{}, press)) return true;
-            }
-
-            return false;
         }
     };
 }
