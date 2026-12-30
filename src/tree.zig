@@ -451,6 +451,7 @@ fn Masks(View: type) type {
 
     return struct {
         all: Mask(View),
+        element: Mask(View),
         owner: [plan.owners.len]Mask(View),
         interaction: [plan.owners.len]Mask(View),
         free: [plan.Free.len]Mask(View),
@@ -464,6 +465,7 @@ fn masksOf(View: type) Masks(View) {
     const empty: Mask(View) = @splat(0);
     var masks: Masks(View) = .{
         .all = empty,
+        .element = empty,
         .owner = @splat(empty),
         .interaction = @splat(empty),
         .free = @splat(empty),
@@ -471,6 +473,7 @@ fn masksOf(View: type) Masks(View) {
 
     for (plan.bindings, 0..) |binding, index| {
         setBit(&masks.all, index);
+        if (binding.path.len == 0) setBit(&masks.element, index);
 
         for (binding.reads) |ref| {
             const mask = if (ref.free)
@@ -484,7 +487,26 @@ fn masksOf(View: type) Masks(View) {
         }
     }
 
+    // A pointer in the state of a row may lead into its element.
+    for (plan.owners, masks.owner) |owner, readers| {
+        if (!holdsPointer(owner.T)) continue;
+
+        for (&masks.element, readers) |*word, reader| word.* |= reader;
+    }
+
     return masks;
+}
+
+fn holdsPointer(T: type) bool {
+    return switch (@typeInfo(T)) {
+        .bool, .@"enum", .float, .int, .void => false,
+        .array => |array| holdsPointer(array.child),
+        .optional => |optional| holdsPointer(optional.child),
+        inline .@"struct", .@"union" => |info| for (info.field_types) |Field| {
+            if (holdsPointer(Field)) break true;
+        } else false,
+        else => true,
+    };
 }
 
 pub fn Region(View: type) type {
@@ -1146,7 +1168,7 @@ pub fn Site(View: type, Parent: type, comptime host: usize) type {
                     const held = &node.rows.items[was];
                     held.kept = true;
                     held.region.node.seed = .{ .item = item };
-                    held.region.header.mark(&Rows(path).masks.all);
+                    held.region.header.mark(&Rows(path).masks.element);
                     next.appendAssumeCapacity(held.*);
                     changed = changed or was != at;
                     continue;

@@ -1358,6 +1358,83 @@ test "a row follows its key when the memory of the key changes" {
     try std.testing.expectEqual(first, list.rows.items[1].region);
 }
 
+const Member = struct {
+    name: [5]u8,
+};
+
+const Tag = struct {
+    name: []const u8,
+
+    pub const view = ui.text(nameOf);
+
+    fn nameOf(self: *const Tag) []const u8 {
+        return self.name;
+    }
+};
+
+const Team = struct {
+    members: [1]Member,
+
+    pub const view = ui.list(membersOf, tagOf);
+
+    fn membersOf(self: *const Team) []const Member {
+        return &self.members;
+    }
+
+    fn tagOf(member: *const Member) Tag {
+        return .{ .name = &member.name };
+    }
+};
+
+test "a row that points into its element shows what changed there" {
+    const mounted: Mounted(Team) = try .init(.{ .members = .{.{ .name = "first".* }} });
+    defer mounted.deinit();
+
+    const list = &mounted.site.region.node.children[0];
+    const text = &list.rows.items[0].region.node.children[0].children[0];
+    mounted.site.region.node.state.members[0].name = "later".*;
+    mounted.changed();
+    mounted.frame(100, 100);
+    try std.testing.expectEqualStrings("later", text.values.content);
+}
+
+const Seat = struct {
+    id: u32,
+
+    pub const view = ui.text(idOf);
+
+    fn idOf(self: *const Seat, cx: ui.Context) []const u8 {
+        return cx.print("{d}", .{self.id});
+    }
+};
+
+const Hall = struct {
+    ids: [2]u32 = .{ 1, 2 },
+
+    pub const view = ui.list(idsOf, seatOf);
+
+    fn idsOf(self: *const Hall) []const u32 {
+        return &self.ids;
+    }
+
+    fn seatOf(id: u32) Seat {
+        return .{ .id = id };
+    }
+};
+
+test "a row leaves what cannot see its element alone" {
+    const mounted: Mounted(Hall) = try .init(.{});
+    defer mounted.deinit();
+
+    const list = &mounted.site.region.node.children[0];
+    const text = &list.rows.items[0].region.node.children[0].children[0];
+    text.values.content = "untouched";
+
+    mounted.changed();
+    mounted.frame(100, 100);
+    try std.testing.expectEqualStrings("untouched", text.values.content);
+}
+
 const Caption = struct {
     text: []const u8,
 };
