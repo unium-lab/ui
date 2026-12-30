@@ -261,17 +261,7 @@ pub const HandlerKind = enum {
 };
 
 pub fn EventOf(comptime kind: HandlerKind) type {
-    return switch (kind) {
-        .drop => Drop,
-        .hover => Hover,
-        .input => TextInput,
-        .key => KeyPress,
-        .pointer => Pointer,
-        .shortcut => void,
-        .size => Extent,
-        .tap => Tap,
-        .wheel => Wheel,
-    };
+    return @FieldType(Event, @tagName(kind));
 }
 
 pub const Event = union(HandlerKind) {

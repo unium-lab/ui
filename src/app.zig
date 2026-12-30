@@ -33,50 +33,17 @@ fn keyOf(logical: window.LogicalKey) input.Key {
     return switch (logical) {
         .character => |character| .ofCharacter(character),
         .named => |named| switch (named) {
-            .alt => .alt,
-            .arrow_down => .arrow_down,
-            .arrow_left => .arrow_left,
-            .arrow_right => .arrow_right,
-            .arrow_up => .arrow_up,
-            .backspace => .backspace,
             .control => .ctrl,
-            .delete => .delete,
-            .end => .end,
-            .enter => .enter,
-            .escape => .escape,
-            .f1 => .f1,
-            .f10 => .f10,
-            .f11 => .f11,
-            .f12 => .f12,
-            .f2 => .f2,
-            .f3 => .f3,
-            .f4 => .f4,
-            .f5 => .f5,
-            .f6 => .f6,
-            .f7 => .f7,
-            .f8 => .f8,
-            .f9 => .f9,
-            .home => .home,
-            .insert => .insert,
             .meta => .super,
-            .page_down => .page_down,
-            .page_up => .page_up,
-            .shift => .shift,
-            .space => .space,
-            .tab => .tab,
             .caps_lock, .unidentified => .other,
+            inline else => |known| @field(input.Key, @tagName(known)),
         },
     };
 }
 
 fn buttonOf(button: window.PointerButton) input.Button {
     return switch (button) {
-        .back => .back,
-        .forward => .forward,
-        .left => .left,
-        .middle => .middle,
-        .other => .other,
-        .right => .right,
+        inline else => |known| @field(input.Button, @tagName(known)),
     };
 }
 

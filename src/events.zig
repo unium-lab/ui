@@ -32,15 +32,7 @@ pub const EntryKind = enum {
 
     pub fn of(kind: input.HandlerKind) EntryKind {
         return switch (kind) {
-            .drop => .drop,
-            .hover => .hover,
-            .input => .input,
-            .key => .key,
-            .pointer => .pointer,
-            .shortcut => .shortcut,
-            .size => .size,
-            .tap => .tap,
-            .wheel => .wheel,
+            inline else => |known| @field(EntryKind, @tagName(known)),
         };
     }
 
