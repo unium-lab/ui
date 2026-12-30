@@ -215,6 +215,29 @@ pub fn set(
     return next;
 }
 
+// A method that takes `anytype` is given a pointer to the view it is called on.
+pub fn Base(Self: type) type {
+    return switch (@typeInfo(Self)) {
+        .pointer => |pointer| pointer.child,
+        else => Self,
+    };
+}
+
+pub fn base(self: anytype) Base(@TypeOf(self)) {
+    return if (@typeInfo(@TypeOf(self)) == .pointer) self.* else self;
+}
+
+pub fn Setter(comptime name: []const u8) type {
+    return struct {
+        pub fn call(
+            self: anytype,
+            value: anytype,
+        ) Set(Base(@TypeOf(self)), @TypeOf(.{value}), name) {
+            return set(base(self), name, value);
+        }
+    };
+}
+
 pub fn Dynamic(comptime func: anytype) type {
     const Returns: type = @typeInfo(@TypeOf(func)).@"fn".return_type orelse @compileError(
         "a view function must name the view it returns",

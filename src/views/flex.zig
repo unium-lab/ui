@@ -3,7 +3,7 @@ const std = @import("std");
 const blueprint = @import("../blueprint.zig");
 const Change = blueprint.Change;
 const Children = blueprint.Children;
-const Set = blueprint.Set;
+const Setter = blueprint.Setter;
 const flex_zig = @import("flex.zig");
 const geometry = @import("../geometry.zig");
 const Constraint = geometry.Constraint;
@@ -238,26 +238,9 @@ pub fn Flex(Inner: type, Marks: type, comptime axis: Axis) type {
             return Flex(Inner, Next, axis);
         }
 
-        pub fn gap(
-            self: Self,
-            value: anytype,
-        ) Set(Self, @TypeOf(.{value}), "gap") {
-            return blueprint.set(self, "gap", value);
-        }
-
-        pub fn main(
-            self: Self,
-            value: anytype,
-        ) Set(Self, @TypeOf(.{value}), "main") {
-            return blueprint.set(self, "main", value);
-        }
-
-        pub fn cross(
-            self: Self,
-            value: anytype,
-        ) Set(Self, @TypeOf(.{value}), "cross") {
-            return blueprint.set(self, "cross", value);
-        }
+        pub const gap = Setter("gap").call;
+        pub const main = Setter("main").call;
+        pub const cross = Setter("cross").call;
 
         pub const apply = modifiers.apply;
         pub const bg = modifiers.bg;

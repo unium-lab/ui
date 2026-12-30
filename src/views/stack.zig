@@ -1,7 +1,7 @@
 const blueprint = @import("../blueprint.zig");
 const Change = blueprint.Change;
 const Children = blueprint.Children;
-const Set = blueprint.Set;
+const Setter = blueprint.Setter;
 const geometry = @import("../geometry.zig");
 const Alignment = geometry.Alignment;
 const Constraint = geometry.Constraint;
@@ -68,12 +68,7 @@ pub fn Stack(Inner: type, Marks: type) type {
             return Stack(Inner, Next);
         }
 
-        pub fn alignment(
-            self: Self,
-            value: anytype,
-        ) Set(Self, @TypeOf(.{value}), "alignment") {
-            return blueprint.set(self, "alignment", value);
-        }
+        pub const alignment = Setter("alignment").call;
 
         pub const apply = modifiers.apply;
         pub const bg = modifiers.bg;

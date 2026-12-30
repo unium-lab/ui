@@ -5,6 +5,7 @@ const std = @import("std");
 const blueprint = @import("../blueprint.zig");
 const Change = blueprint.Change;
 const Set = blueprint.Set;
+const Setter = blueprint.Setter;
 const geometry = @import("../geometry.zig");
 const Constraint = geometry.Constraint;
 const Extent = geometry.Extent;
@@ -196,26 +197,9 @@ pub fn Text(Marks: type) type {
             return Text(Next);
         }
 
-        pub fn size(
-            self: Self,
-            value: anytype,
-        ) Set(Self, @TypeOf(.{value}), "size") {
-            return blueprint.set(self, "size", value);
-        }
-
-        pub fn weight(
-            self: Self,
-            value: anytype,
-        ) Set(Self, @TypeOf(.{value}), "weight") {
-            return blueprint.set(self, "weight", value);
-        }
-
-        pub fn font(
-            self: Self,
-            value: anytype,
-        ) Set(Self, @TypeOf(.{value}), "font") {
-            return blueprint.set(self, "font", value);
-        }
+        pub const size = Setter("size").call;
+        pub const weight = Setter("weight").call;
+        pub const font = Setter("font").call;
 
         pub fn fallback(self: Self, name: []const u8) Self {
             var next = self;
@@ -229,12 +213,9 @@ pub fn Text(Marks: type) type {
             return next;
         }
 
-        pub fn color(
-            self: Self,
-            value: anytype,
-        ) Set(Self, @TypeOf(.{value}), "color") {
-            return blueprint.set(self, "color", value);
-        }
+        pub const color = Setter("color").call;
+        pub const wrap = Setter("wrap").call;
+        pub const alignment = Setter("alignment").call;
 
         pub fn lineHeight(
             self: Self,
@@ -248,20 +229,6 @@ pub fn Text(Marks: type) type {
             value: anytype,
         ) Set(Self, @TypeOf(.{value}), "letter_spacing") {
             return blueprint.set(self, "letter_spacing", value);
-        }
-
-        pub fn wrap(
-            self: Self,
-            value: anytype,
-        ) Set(Self, @TypeOf(.{value}), "wrap") {
-            return blueprint.set(self, "wrap", value);
-        }
-
-        pub fn alignment(
-            self: Self,
-            value: anytype,
-        ) Set(Self, @TypeOf(.{value}), "alignment") {
-            return blueprint.set(self, "alignment", value);
         }
 
         pub const apply = modifiers.apply;

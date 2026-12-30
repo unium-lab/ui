@@ -2,7 +2,7 @@ const std = @import("std");
 
 const blueprint = @import("../blueprint.zig");
 const Change = blueprint.Change;
-const Set = blueprint.Set;
+const Setter = blueprint.Setter;
 const geometry = @import("../geometry.zig");
 const Constraint = geometry.Constraint;
 const Extent = geometry.Extent;
@@ -204,19 +204,8 @@ pub fn List(
             return .{ .values = self.values };
         }
 
-        pub fn gap(
-            self: Self,
-            value: anytype,
-        ) Set(Self, @TypeOf(.{value}), "gap") {
-            return blueprint.set(self, "gap", value);
-        }
-
-        pub fn tile(
-            self: Self,
-            value: anytype,
-        ) Set(Self, @TypeOf(.{value}), "tile") {
-            return blueprint.set(self, "tile", value);
-        }
+        pub const gap = Setter("gap").call;
+        pub const tile = Setter("tile").call;
 
         pub const apply = modifiers.apply;
         pub const bg = modifiers.bg;

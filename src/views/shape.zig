@@ -5,7 +5,7 @@ const Corners = gfx.Corners;
 
 const blueprint = @import("../blueprint.zig");
 const Change = blueprint.Change;
-const Set = blueprint.Set;
+const Setter = blueprint.Setter;
 const geometry = @import("../geometry.zig");
 const Constraint = geometry.Constraint;
 const Extent = geometry.Extent;
@@ -87,26 +87,9 @@ pub fn Shape(Marks: type) type {
             return Shape(Next);
         }
 
-        pub fn fill(
-            self: Self,
-            value: anytype,
-        ) Set(Self, @TypeOf(.{value}), "fill") {
-            return blueprint.set(self, "fill", value);
-        }
-
-        pub fn stroke(
-            self: Self,
-            value: anytype,
-        ) Set(Self, @TypeOf(.{value}), "stroke") {
-            return blueprint.set(self, "stroke", value);
-        }
-
-        pub fn radius(
-            self: Self,
-            value: anytype,
-        ) Set(Self, @TypeOf(.{value}), "radius") {
-            return blueprint.set(self, "radius", value);
-        }
+        pub const fill = Setter("fill").call;
+        pub const stroke = Setter("stroke").call;
+        pub const radius = Setter("radius").call;
 
         pub const apply = modifiers.apply;
         pub const bg = modifiers.bg;

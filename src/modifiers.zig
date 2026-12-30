@@ -3,9 +3,11 @@ const Corners = gfx.Corners;
 const std = @import("std");
 
 const blueprint = @import("blueprint.zig");
+const Base = blueprint.Base;
 const Change = blueprint.Change;
 const NodeOf = blueprint.NodeOf;
 const Unbound = blueprint.Unbound;
+const base = blueprint.base;
 const geometry = @import("geometry.zig");
 const Alignment = geometry.Alignment;
 const Constraint = geometry.Constraint;
@@ -19,17 +21,6 @@ const Painter = pass.Painter;
 const modifiers = @import("modifiers.zig");
 const Runtime = @import("runtime.zig").Runtime;
 const shape = @import("views/shape.zig");
-
-fn Base(Self: type) type {
-    return switch (@typeInfo(Self)) {
-        .pointer => |pointer| pointer.child,
-        else => Self,
-    };
-}
-
-fn base(self: anytype) Base(@TypeOf(self)) {
-    return if (@typeInfo(@TypeOf(self)) == .pointer) self.* else self;
-}
 
 pub fn Wrapped(Spec: type, Child: type, Marks: type) type {
     return struct {
@@ -93,6 +84,17 @@ pub fn around(
     return blueprint.set(plain, name, value);
 }
 
+fn Wrapping(Spec: type, comptime name: []const u8) type {
+    return struct {
+        pub fn call(
+            self: anytype,
+            value: anytype,
+        ) Around(Spec, @TypeOf(self), @TypeOf(.{value}), name) {
+            return around(Spec, self, name, value);
+        }
+    };
+}
+
 const padding_spec = struct {
     pub const Values = struct { insets: Insets = .{} };
     pub const effects = .{ .insets = Change.measure };
@@ -135,12 +137,7 @@ const padding_spec = struct {
     }
 };
 
-pub fn padding(
-    self: anytype,
-    value: anytype,
-) Around(padding_spec, @TypeOf(self), @TypeOf(.{value}), "insets") {
-    return around(padding_spec, self, "insets", value);
-}
+pub const padding = Wrapping(padding_spec, "insets").call;
 
 pub const FrameSize = struct {
     width: ?f32 = null,
@@ -220,12 +217,7 @@ const frame_spec = struct {
     }
 };
 
-pub fn frame(
-    self: anytype,
-    value: anytype,
-) Around(frame_spec, @TypeOf(self), @TypeOf(.{value}), "frame") {
-    return around(frame_spec, self, "frame", value);
-}
+pub const frame = Wrapping(frame_spec, "frame").call;
 
 const offset_spec = struct {
     pub const Values = struct { offset: Point = .{} };
@@ -266,12 +258,7 @@ const offset_spec = struct {
     }
 };
 
-pub fn offset(
-    self: anytype,
-    value: anytype,
-) Around(offset_spec, @TypeOf(self), @TypeOf(.{value}), "offset") {
-    return around(offset_spec, self, "offset", value);
-}
+pub const offset = Wrapping(offset_spec, "offset").call;
 
 const flex_spec = struct {
     pub const Values = struct { flex: f32 = 1 };
@@ -291,12 +278,7 @@ const flex_spec = struct {
     }
 };
 
-pub fn flex(
-    self: anytype,
-    value: anytype,
-) Around(flex_spec, @TypeOf(self), @TypeOf(.{value}), "flex") {
-    return around(flex_spec, self, "flex", value);
-}
+pub const flex = Wrapping(flex_spec, "flex").call;
 
 const clip_spec = struct {
     pub const Values = struct { corners: Corners = .{} };
@@ -337,12 +319,7 @@ const clip_spec = struct {
     }
 };
 
-pub fn clip(
-    self: anytype,
-    value: anytype,
-) Around(clip_spec, @TypeOf(self), @TypeOf(.{value}), "corners") {
-    return around(clip_spec, self, "corners", value);
-}
+pub const clip = Wrapping(clip_spec, "corners").call;
 
 const cover_spec = struct {
     pub const Values = struct { cover: bool = true };
@@ -359,12 +336,7 @@ const cover_spec = struct {
     }
 };
 
-pub fn cover(
-    self: anytype,
-    value: anytype,
-) Around(cover_spec, @TypeOf(self), @TypeOf(.{value}), "cover") {
-    return around(cover_spec, self, "cover", value);
-}
+pub const cover = Wrapping(cover_spec, "cover").call;
 
 const opacity_spec = struct {
     pub const Values = struct { opacity: f32 = 1 };
@@ -401,12 +373,7 @@ const opacity_spec = struct {
     }
 };
 
-pub fn opacity(
-    self: anytype,
-    value: anytype,
-) Around(opacity_spec, @TypeOf(self), @TypeOf(.{value}), "opacity") {
-    return around(opacity_spec, self, "opacity", value);
-}
+pub const opacity = Wrapping(opacity_spec, "opacity").call;
 
 pub const Scale = struct {
     by: f32 = 1,
@@ -465,12 +432,7 @@ const scale_spec = struct {
     }
 };
 
-pub fn scale(
-    self: anytype,
-    value: anytype,
-) Around(scale_spec, @TypeOf(self), @TypeOf(.{value}), "scale") {
-    return around(scale_spec, self, "scale", value);
-}
+pub const scale = Wrapping(scale_spec, "scale").call;
 
 const backing_spec = struct {
     pub const Values: type = struct {};

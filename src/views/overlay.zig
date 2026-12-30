@@ -1,5 +1,6 @@
 const blueprint = @import("../blueprint.zig");
 const NodeOf = blueprint.NodeOf;
+const Setter = blueprint.Setter;
 const geometry = @import("../geometry.zig");
 const Alignment = geometry.Alignment;
 const Constraint = geometry.Constraint;
@@ -119,12 +120,7 @@ pub fn Overlay(Marks: type, Child: type) type {
             return Overlay(Next, Child);
         }
 
-        pub fn place(
-            self: Self,
-            value: anytype,
-        ) blueprint.Set(Self, @TypeOf(.{value}), "placement") {
-            return blueprint.set(self, "placement", value);
-        }
+        pub const place = Setter("placement").call;
 
         pub fn attach(self: Self, point: Alignment) Self {
             var next = self;
